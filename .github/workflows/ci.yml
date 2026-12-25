@@ -161,7 +161,8 @@ jobs:
     # Real MV3 persistent-context checks against a loopback ATS fixture. The
     # harness copy pre-grants only the production optional loopback pattern,
     # because headless Chromium cannot interact with its permission bubble.
-    runs-on: ubuntu-latest
+    # 24.04: the Node Playwright pinned in package.json has no Chromium for 26.04, which ubuntu-latest now is.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
