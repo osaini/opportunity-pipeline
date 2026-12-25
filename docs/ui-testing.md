@@ -178,8 +178,8 @@ py -3 scripts/serve_for_testing.py
 ```
 
 It seeds a throwaway database from the same fixture, prints fixed tokens, and
-serves on `http://127.0.0.1:8799`. Sign in by pasting `sandbox-owner-token` into
-the "Owner invitation" field. Nothing it does can reach real data.
+serves on `http://127.0.0.1:8799`. Sign in as `sandbox-owner` with the password it
+prints. Nothing it does can reach real data.
 
 To explore Apply for me (the "what's missing" view on a saved Greenhouse role), start it with
 `PIPELINE_SANDBOX_FAKE_APPLY=1`. That makes Acme Robotics a Greenhouse role served from a

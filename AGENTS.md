@@ -277,8 +277,8 @@ and **Finish in browser** as its only action, a canned handoff like Greenhouse's
 "Let the app attach my résumé on Lever" starts off, and turning it on shows the start and the run say the résumé goes to Lever).
 
 It seeds a throwaway database from the same fixture the unittest suite uses,
-prints fixed tokens, and serves `http://127.0.0.1:8799`. Sign in by pasting
-`sandbox-owner-token` into the **Owner invitation** field. Two opportunities are
+prints fixed credentials, and serves `http://127.0.0.1:8799`. Sign in as
+`sandbox-owner` with the password it prints. Two opportunities are
 seeded: Acme Robotics (already saved) and Orbit Systems (unsaved).
 
 Drive it with whatever browser automation your harness provides. For Claude Code

@@ -782,8 +782,13 @@ opening on the computer they sit at: [Running the app on a home server](docs/gui
 
 After that, the student opens the app with **`Open Pipeline.vbs`** (Windows) or
 **`Open Pipeline.command`** (macOS). Either can be double-clicked or pinned, and
-both sign in automatically, with no token to copy. The first time on macOS,
+both sign in automatically. The first time on macOS,
 right-click the `.command` file and choose **Open**.
+
+The first time it opens, the app asks the student to choose a username and
+password for its sign-in page, which a bookmark opens. They type these in the
+app themselves; never ask for the password in the chat. If they forget it, they
+run `python -m opportunity_app.setup set-password` in their own terminal.
 
 Ask the student whether anyone else uses this computer. If nobody does and they
 would rather open the app from a bookmark too, run
@@ -822,7 +827,7 @@ may still use them. Audit the whole history at any time with
 | Symptom | Fix |
 | --- | --- |
 | `Missing config/profile.json` | `python -m opportunity_app.setup init` |
-| Browser shows the sign-in page | Open the app through the launcher, not a bookmark. Or paste `PIPELINE_WEB_TOKEN` from `.env` into **Owner token**. On a computer nobody else uses, `PIPELINE_SKIP_SIGN_IN=1` turns sign-in off. |
+| Browser shows the sign-in page | Sign in with the username and password chosen in the app, or open it through the launcher. Forgotten: the student runs `python -m opportunity_app.setup set-password` in a terminal. On a computer nobody else uses, `PIPELINE_SKIP_SIGN_IN=1` turns sign-in off. |
 | "did not accept the token in .env" | The running server was started with another token: `python -m opportunity_app.launch restart` |
 | A source errors every run | `python -m opportunity_app.setup status` shows sources that need keys; add the key or disable the source. |
 | Nothing scores high | Check `regions`, `degree_keywords`, and `interest_keywords`. Every score comes with its reasons in the dashboard. |

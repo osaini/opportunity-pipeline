@@ -16,8 +16,8 @@ The sandbox app must be running:
 py -3 scripts/serve_for_testing.py
 ```
 
-It serves `http://127.0.0.1:8799` against a throwaway seeded database. Sign in by
-pasting `sandbox-owner-token` into the "Owner invitation" field on the gate. Two
+It serves `http://127.0.0.1:8799` against a throwaway seeded database. Sign in with
+the username `sandbox-owner` and the password it prints, on the gate. Two
 opportunities are seeded: Acme Robotics (already saved) and Orbit Systems
 (unsaved). Never point the browser at any other origin.
 

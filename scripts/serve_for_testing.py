@@ -51,7 +51,7 @@ import uvicorn  # noqa: E402
 
 from helpers_platform import build_and_migrate_fresh  # noqa: E402
 from apply_fake_ats import JOB_URL, seed_lever_role  # noqa: E402
-from sandbox_app import build_sandbox_app  # noqa: E402
+from sandbox_app import OWNER_PASSWORD, OWNER_USERNAME, build_sandbox_app, seed_owner_sign_in  # noqa: E402
 
 # Fixed so tooling and documentation can rely on them. They only ever guard a
 # throwaway database on loopback.
@@ -127,6 +127,7 @@ def main() -> int:
 
     root = Path(tempfile.mkdtemp(prefix="opportunity-sandbox-"))
     _, platform_path = build_and_migrate_fresh(root)
+    seed_owner_sign_in(platform_path)
     fake_apply = fake_apply_enabled()
     if fake_apply:
         seed_fake_apply(platform_path, root / "resumes")
@@ -155,7 +156,8 @@ def main() -> int:
 
     print(f"Sandbox app:    http://{args.host}:{args.port}")
     print(f"Sandbox data:   {root}")
-    print(f"Owner token:    {OWNER_TOKEN}   (paste into the 'Owner invitation' field)")
+    print(f"Sign in with:   {OWNER_USERNAME} / {OWNER_PASSWORD}")
+    print(f"Owner token:    {OWNER_TOKEN}   (a bearer token for the API; the sign-in page does not take it)")
     print(f"Employer token: {EMPLOYER_TOKEN}")
     print(f"Admin token:    {ADMIN_TOKEN}")
     try:

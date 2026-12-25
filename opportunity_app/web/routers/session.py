@@ -14,31 +14,46 @@ from fastapi import Cookie, Depends, HTTPException, Request, Response, status
 
 from ..overrides import shared_router
 from ...accounts.auth import (
+    WrongPasswordError,
     authenticate_email_password,
+    authenticate_owner,
     authenticate_password,
     complete_recovery,
     constant_time_equal,
     feature_flag_enabled,
     issue_user_token,
+    owner_sign_in,
     register_owner,
     register_student,
     request_recovery,
     revoke_user_token,
+    set_owner_sign_in,
 )
 from ...student.profile import get_profile
 from ...core.database import connect_product, is_postgres_target
 from ...core.schema import LOCAL_USER_ID
 from ...automation.notifications import build_provider as build_notification_provider
-from ..context import AppContext, LAUNCH_SESSION_SECONDS, LAUNCH_TICKET_SECONDS, SESSION_COOKIE, USER_SESSION_COOKIE
-from ..dependencies import get_ctx, require_auth
+from ..context import (
+    AppContext,
+    LAUNCH_SESSION_SECONDS,
+    LAUNCH_TICKET_SECONDS,
+    PASSWORD_FAILURE_LIMIT,
+    PASSWORD_FAILURE_WINDOW_SECONDS,
+    SESSION_COOKIE,
+    USER_SESSION_COOKIE,
+)
+from ..dependencies import get_ctx, require_auth, require_browser_session
 from ..local_sign_in import set_owner_session_cookies
 from ..models.session import (
     LaunchTicketResponse,
+    OwnerSignInRequest,
+    OwnerSignInResponse,
     RecoveryCompleteRequest,
     RecoveryRequest,
     RegistrationRequest,
     SessionRequest,
     SessionResponse,
+    SignInOptionsResponse,
 )
 
 
@@ -53,6 +68,32 @@ def _display_name(conn_target: str, user_id: str) -> str:
             if row and row[0]:
                 return str(row[0])
     return "Local user" if user_id == LOCAL_USER_ID else "Student"
+
+
+def check_password_attempts(ctx: AppContext) -> None:
+    """Refuse a password while too many recent ones were wrong, so nobody on this computer can guess it quickly."""
+    now = time.monotonic()
+    with ctx.runtime.password_failures_lock:
+        failures = ctx.runtime.password_failures
+        while failures and failures[0] <= now - PASSWORD_FAILURE_WINDOW_SECONDS:
+            failures.popleft()
+        if len(failures) < PASSWORD_FAILURE_LIMIT:
+            return
+        wait = int(failures[0] + PASSWORD_FAILURE_WINDOW_SECONDS - now) + 1
+    minutes = max(1, -(-wait // 60))
+    raise HTTPException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail=f"Too many wrong passwords. Try again in {minutes} minute{'' if minutes == 1 else 's'}, or open the app with the launcher.",
+        headers={"Retry-After": str(wait)},
+    )
+
+
+def record_password_attempt(ctx: AppContext, ok: bool) -> None:
+    with ctx.runtime.password_failures_lock:
+        if ok:
+            ctx.runtime.password_failures.clear()
+        else:
+            ctx.runtime.password_failures.append(time.monotonic())
 
 
 def redeem_launch_ticket(ctx: AppContext, ticket: str) -> bool:
@@ -88,10 +129,15 @@ def create_session(payload: SessionRequest, response: Response, ctx: AppContext 
     launched = not token_ok and payload.launch_ticket is not None and redeem_launch_ticket(ctx, payload.launch_ticket)
     authenticated_user: str | None = LOCAL_USER_ID if token_ok or launched else None
     issued_token: str | None = None
-    password_ok = False
-    if not token_ok and not launched and payload.email and payload.password and ctx.config.database_present():
+    # The sign-in page sends a username, which may also be the email an account was registered with.
+    name = payload.username or payload.email
+    if not token_ok and not launched and name and payload.password and ctx.config.database_present():
+        check_password_attempts(ctx)
         with closing(connect_product(ctx.config.database_target)) as conn:
-            authenticated_user = authenticate_email_password(conn, payload.email, payload.password)
+            if authenticate_owner(conn, name, payload.password):
+                authenticated_user = LOCAL_USER_ID
+            else:
+                authenticated_user = authenticate_email_password(conn, name, payload.password)
             if authenticated_user:
                 # Password logins hand back a per-user API token. The
                 # browser session cookie stays owner-scoped: it grants the
@@ -99,10 +145,11 @@ def create_session(payload: SessionRequest, response: Response, ctx: AppContext 
                 # student login.
                 if authenticated_user != LOCAL_USER_ID:
                     issued_token = issue_user_token(conn, authenticated_user)
-            elif authenticate_password(conn, payload.email, payload.password):
+            elif authenticate_password(conn, name, payload.password):
                 authenticated_user = LOCAL_USER_ID
+        record_password_attempt(ctx, authenticated_user is not None)
     if not authenticated_user:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Wrong username or password")
     secure = os.environ.get("PIPELINE_ENV") == "production"
     if authenticated_user == LOCAL_USER_ID or issued_token is None:
         # The launcher proves it runs as this computer's user, so its
@@ -131,6 +178,48 @@ def create_session(payload: SessionRequest, response: Response, ctx: AppContext 
         display_name=_display_name(ctx.config.database_target, authenticated_user),
         api_token=issued_token,
     )
+
+
+@router.get("/api/v1/auth/options", response_model=SignInOptionsResponse)
+def sign_in_options(ctx: AppContext = Depends(get_ctx)) -> SignInOptionsResponse:
+    """What the sign-in page offers, read before anyone is signed in: no username, only whether there is a password."""
+    if not ctx.config.database_present():
+        return SignInOptionsResponse(password_set=False, public_signup=False)
+    with closing(connect_product(ctx.config.database_target, read_only=True)) as conn:
+        return SignInOptionsResponse(
+            password_set=owner_sign_in(conn)["password_set"],
+            public_signup=feature_flag_enabled(conn, "allow_public_signup"),
+        )
+
+
+def require_owner_browser(authenticated_user: str = Depends(require_browser_session)) -> str:
+    if authenticated_user != LOCAL_USER_ID:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only the owner can change this sign-in")
+    return authenticated_user
+
+
+@router.get("/api/v1/auth/credentials", response_model=OwnerSignInResponse)
+def read_owner_sign_in(_owner: str = Depends(require_owner_browser), ctx: AppContext = Depends(get_ctx)) -> OwnerSignInResponse:
+    with closing(connect_product(ctx.config.database_target, read_only=True)) as conn:
+        return OwnerSignInResponse(**owner_sign_in(conn), sign_in_skipped=ctx.config.skip_sign_in)
+
+
+@router.put("/api/v1/auth/credentials", response_model=OwnerSignInResponse)
+def save_owner_sign_in(
+    payload: OwnerSignInRequest, _owner: str = Depends(require_owner_browser), ctx: AppContext = Depends(get_ctx)
+) -> OwnerSignInResponse:
+    """Choose the owner's username and password, or change them with the current password. Only from a signed-in browser."""
+    check_password_attempts(ctx)
+    with closing(connect_product(ctx.config.database_target)) as conn:
+        try:
+            saved = set_owner_sign_in(conn, payload.username, payload.password, current_password=payload.current_password)
+        except WrongPasswordError as exc:
+            record_password_attempt(ctx, False)
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+    record_password_attempt(ctx, True)
+    return OwnerSignInResponse(**saved, sign_in_skipped=ctx.config.skip_sign_in)
 
 
 @router.post("/api/v1/auth/register", status_code=status.HTTP_201_CREATED)

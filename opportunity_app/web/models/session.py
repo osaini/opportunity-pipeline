@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 class SessionRequest(BaseModel):
     token: str | None = Field(default=None, min_length=1, max_length=512)
+    username: str | None = Field(default=None, max_length=320)
     email: str | None = Field(default=None, max_length=320)
     password: str | None = Field(default=None, max_length=512)
     launch_ticket: str | None = Field(default=None, min_length=1, max_length=128)
@@ -22,6 +23,23 @@ class SessionResponse(BaseModel):
     user_id: str
     display_name: str
     api_token: str | None = None
+
+
+class SignInOptionsResponse(BaseModel):
+    password_set: bool
+    public_signup: bool
+
+
+class OwnerSignInResponse(BaseModel):
+    password_set: bool
+    username: str
+    sign_in_skipped: bool
+
+
+class OwnerSignInRequest(BaseModel):
+    username: str = Field(min_length=3, max_length=64)
+    password: str = Field(min_length=12, max_length=512)
+    current_password: str | None = Field(default=None, max_length=512)
 
 
 class RegistrationRequest(BaseModel):

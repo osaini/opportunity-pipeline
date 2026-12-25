@@ -2785,6 +2785,63 @@
         "title": "OutreachThankYouSendRequest",
         "type": "object"
       },
+      "OwnerSignInRequest": {
+        "properties": {
+          "current_password": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Password"
+          },
+          "password": {
+            "maxLength": 512,
+            "minLength": 12,
+            "title": "Password",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 64,
+            "minLength": 3,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "OwnerSignInRequest",
+        "type": "object"
+      },
+      "OwnerSignInResponse": {
+        "properties": {
+          "password_set": {
+            "title": "Password Set",
+            "type": "boolean"
+          },
+          "sign_in_skipped": {
+            "title": "Sign In Skipped",
+            "type": "boolean"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password_set",
+          "username",
+          "sign_in_skipped"
+        ],
+        "title": "OwnerSignInResponse",
+        "type": "object"
+      },
       "PhoneConfirmRequest": {
         "properties": {
           "challenge_id": {
@@ -3261,6 +3318,18 @@
               }
             ],
             "title": "Token"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
           }
         },
         "title": "SessionRequest",
@@ -3298,6 +3367,24 @@
           "display_name"
         ],
         "title": "SessionResponse",
+        "type": "object"
+      },
+      "SignInOptionsResponse": {
+        "properties": {
+          "password_set": {
+            "title": "Password Set",
+            "type": "boolean"
+          },
+          "public_signup": {
+            "title": "Public Signup",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "password_set",
+          "public_signup"
+        ],
+        "title": "SignInOptionsResponse",
         "type": "object"
       },
       "SourceControlRequest": {
@@ -8033,6 +8120,171 @@
         "summary": "Sync Apply Session"
       }
     },
+    "/api/v1/auth/credentials": {
+      "get": {
+        "operationId": "read_owner_sign_in_api_v1_auth_credentials_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "pipeline_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pipeline Session"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "pipeline_user_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pipeline User Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerSignInResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Owner Sign In"
+      },
+      "put": {
+        "description": "Choose the owner's username and password, or change them with the current password. Only from a signed-in browser.",
+        "operationId": "save_owner_sign_in_api_v1_auth_credentials_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "pipeline_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pipeline Session"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "pipeline_user_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pipeline User Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerSignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerSignInResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Owner Sign In"
+      }
+    },
     "/api/v1/auth/launch-ticket": {
       "post": {
         "description": "Mint a one-time sign-in ticket for the launcher to open the browser with.\n\nOnly the static owner token, sent as a bearer header, may ask: the\nlauncher reads it from .env on the same machine. A browser cookie is not\nenough, so a page cannot mint a ticket for itself. The ticket is good\nonce, for LAUNCH_TICKET_SECONDS, and is stored only as a hash.",
@@ -8050,6 +8302,25 @@
           }
         },
         "summary": "Create Launch Ticket"
+      }
+    },
+    "/api/v1/auth/options": {
+      "get": {
+        "description": "What the sign-in page offers, read before anyone is signed in: no username, only whether there is a password.",
+        "operationId": "sign_in_options_api_v1_auth_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInOptionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sign In Options"
       }
     },
     "/api/v1/auth/recovery": {

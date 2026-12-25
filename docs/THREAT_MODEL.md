@@ -5,6 +5,7 @@ Last reviewed: 2026-10-03; the Apply for me sensitive-answers store row was adde
 | Asset / boundary | Primary threats | Implemented control | Verification |
 |---|---|---|---|
 | Student, employer, admin APIs | tenant/role confusion, token theft | distinct constant-time bearer checks; strict session cookie; ownership predicates | role-isolation tests |
+| Owner sign-in | someone else with an account on the computer claiming the owner's sign-in or guessing the password | a username and password are chosen only from an already signed-in browser, with CSRF checked, and changed only with the current password (a reset needs a terminal on the computer that holds the database); scrypt hashes; 10 wrong passwords in 15 minutes stop password sign-in for everyone, not the launcher | `tests/test_owner_sign_in.py` |
 | Browser session | CSRF, XSS, clickjacking | SameSite cookie, double-submit CSRF on browser writes, CSP, no inline script, frame denial | security middleware tests |
 | Resume/capture upload | malware, polyglots, decompression abuse | allowlisted signatures/types, bounded reads, deterministic scan, private generated filenames | hostile upload tests |
 | Posting/email/employer text | prompt/tool injection | untrusted text is evidence only; deterministic tool router; consequential proposal approval | hostile content tests |

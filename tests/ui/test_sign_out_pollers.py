@@ -22,7 +22,7 @@ from conftest import OWNER_TOKEN, sign_in_as_owner, wait_for_results
 from outreach_fakes import COMPOSE_ACCOUNT
 
 BEARER = {"Authorization": f"Bearer {OWNER_TOKEN}"}
-TOKEN_REJECTED = "That token was not accepted."
+SIGN_IN_REJECTED = "That username or password is not right."
 
 
 def seed_target(page, base_url, **overrides):
@@ -45,25 +45,26 @@ def is_list_url(url):
 
 
 def sign_out_and_fail_a_sign_in(page):
-    """Sign out, then try a wrong token so the gate shows a sign-in error."""
+    """Sign out, then try a wrong password so the gate shows a sign-in error."""
     with page.expect_response(
         lambda response: response.url.endswith("/api/v1/session") and response.request.method == "DELETE"
     ) as signed_out:
         page.click("#logout-button")
     assert signed_out.value.ok, f"sign-out failed: {signed_out.value.status}"
     page.wait_for_selector("#auth-gate.is-visible")
-    page.fill("#token-input", "not-the-token")
+    page.fill("#auth-username", "sandbox-owner")
+    page.fill("#auth-password", "not-the-password")
     page.click("#auth-submit")
-    expect(page.locator("#auth-error")).to_have_text(TOKEN_REJECTED)
+    expect(page.locator("#auth-error")).to_have_text(SIGN_IN_REJECTED)
     # showAuth moves focus on a zero-delay timer, which the fake clock holds.
     page.clock.run_for(100)
-    page.focus("#token-input")
+    page.focus("#auth-password")
 
 
 def assert_gate_undisturbed(page):
-    expect(page.locator("#auth-error")).to_have_text(TOKEN_REJECTED)
+    expect(page.locator("#auth-error")).to_have_text(SIGN_IN_REJECTED)
     focused = page.evaluate("document.activeElement && document.activeElement.id")
-    assert focused == "token-input", f"focus was taken from the token field and given to #{focused}"
+    assert focused == "auth-password", f"focus was taken from the password field and given to #{focused}"
 
 
 def test_a_call_prep_watcher_stops_when_the_student_signs_out(page, base_url):

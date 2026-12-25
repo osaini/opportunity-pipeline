@@ -356,13 +356,22 @@ def test_a_refused_stage_change_puts_the_saved_stage_back(owner_page):
     expect(stage).to_have_value(original)
 
 
-@pytest.mark.allow_page_errors  # the 422 is the point
-def test_a_validation_error_reads_as_a_sentence(page):
+def open_student_registration(page):
+    """The account form shows only where students may sign up, so the page is told they may."""
+    page.route(
+        "**/api/v1/auth/options",
+        lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({"password_set": True, "public_signup": True})),
+    )
     page.goto("/")
     page.wait_for_selector("#auth-gate.is-visible")
-    page.locator("summary", has_text="Register this local owner").click()
+    page.locator("summary", has_text="Create a student account").click()
     page.fill("#register-name", "Sandbox Student")
     page.fill("#register-email", "student@example.com")
+
+
+@pytest.mark.allow_page_errors  # the 422 is the point
+def test_a_validation_error_reads_as_a_sentence(page):
+    open_student_registration(page)
     page.fill("#register-password", "short")
     page.click("#register-submit")
     error = page.locator("#auth-error")
@@ -371,17 +380,13 @@ def test_a_validation_error_reads_as_a_sentence(page):
     expect(error).to_contain_text("Password")
 
 
-@pytest.mark.allow_page_errors  # public signup is off in the sandbox (403)
-def test_a_blank_invitation_is_sent_as_no_invitation(page):
-    page.goto("/")
-    page.wait_for_selector("#auth-gate.is-visible")
-    page.locator("summary", has_text="Register this local owner").click()
-    page.fill("#register-name", "Sandbox Student")
-    page.fill("#register-email", "student@example.com")
+@pytest.mark.allow_page_errors  # public signup is really off in the sandbox (403)
+def test_a_student_registration_carries_no_invitation(page):
+    open_student_registration(page)
     page.fill("#register-password", "Sandbox-Passw0rd-long")
     with page.expect_request("**/api/v1/auth/register") as request:
         page.click("#register-submit")
-    assert json.loads(request.value.post_data)["invite_token"] is None
+    assert "invite_token" not in json.loads(request.value.post_data)
     expect(page.locator("#auth-error")).to_have_text("Public signup is disabled")
 
 

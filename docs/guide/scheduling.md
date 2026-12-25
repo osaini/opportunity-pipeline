@@ -83,7 +83,7 @@ loopback-only on both; an SSH tunnel joins them. Run it in one place only: two l
 1. On the server, set the app up as usual (`SETUP.md`), move your data there with the app stopped, and run
    `python -m opportunity_app.launch install-autostart`. Leave `PIPELINE_SKIP_SIGN_IN` off if anyone else has an account on it.
 2. In `.env` on the computer you sit at, set `PIPELINE_REMOTE_HOST` (the server as `ssh` knows it, signing in with a key)
-   and `PIPELINE_REMOTE_ROOT` (the app's folder there).
+   and `PIPELINE_REMOTE_ROOT` (the app's folder there). For **Open Pipeline** to sign you in, `PIPELINE_WEB_TOKEN` must be the same on both.
 3. For windows, put the same `PIPELINE_WINDOW_SERVER=ws://127.0.0.1:PORT/SECRET` in `.env` on both, with a long random
    secret, and install the same Playwright version on both.
 4. Keep `py -3 scripts/remote_link.py` running (`python3` on macOS and Linux). `http://127.0.0.1:8765` is then the server's app.

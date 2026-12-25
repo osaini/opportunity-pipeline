@@ -86,6 +86,42 @@
       "status_code": null
     },
     {
+      "endpoint": "sign_in_options",
+      "include_in_schema": true,
+      "kind": "route",
+      "methods": [
+        "GET"
+      ],
+      "operation_id": "sign_in_options_api_v1_auth_options_get",
+      "path": "/api/v1/auth/options",
+      "response_model": "SignInOptionsResponse",
+      "status_code": null
+    },
+    {
+      "endpoint": "read_owner_sign_in",
+      "include_in_schema": true,
+      "kind": "route",
+      "methods": [
+        "GET"
+      ],
+      "operation_id": "read_owner_sign_in_api_v1_auth_credentials_get",
+      "path": "/api/v1/auth/credentials",
+      "response_model": "OwnerSignInResponse",
+      "status_code": null
+    },
+    {
+      "endpoint": "save_owner_sign_in",
+      "include_in_schema": true,
+      "kind": "route",
+      "methods": [
+        "PUT"
+      ],
+      "operation_id": "save_owner_sign_in_api_v1_auth_credentials_put",
+      "path": "/api/v1/auth/credentials",
+      "response_model": "OwnerSignInResponse",
+      "status_code": null
+    },
+    {
       "endpoint": "register",
       "include_in_schema": true,
       "kind": "route",

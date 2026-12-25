@@ -298,16 +298,17 @@ def test_signing_out_ends_the_polling_without_touching_the_sign_in_gate(apply_re
         owner_page.evaluate("() => document.getElementById('logout-button').click()")
     assert signed_out.value.ok
     owner_page.wait_for_selector("#auth-gate.is-visible")
-    owner_page.fill("#token-input", "not-the-token")
+    owner_page.fill("#auth-username", "sandbox-owner")
+    owner_page.fill("#auth-password", "not-the-password")
     owner_page.click("#auth-submit")
-    expect(owner_page.locator("#auth-error")).to_have_text("That token was not accepted.")
-    owner_page.focus("#token-input")
+    expect(owner_page.locator("#auth-error")).to_have_text("That username or password is not right.")
+    owner_page.focus("#auth-password")
     polled = []
     owner_page.on("request", lambda request: polled.append(request.url) if "/apply-agent/runs/" in request.url else None)
     owner_page.wait_for_timeout(3500)
     assert polled == [], f"the poll kept going after sign-out: {polled}"
-    expect(owner_page.locator("#auth-error")).to_have_text("That token was not accepted.")
-    assert owner_page.evaluate("document.activeElement && document.activeElement.id") == "token-input"
+    expect(owner_page.locator("#auth-error")).to_have_text("That username or password is not right.")
+    assert owner_page.evaluate("document.activeElement && document.activeElement.id") == "auth-password"
 
 
 @pytest.mark.parametrize("width", (1280, 390))

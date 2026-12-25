@@ -12,15 +12,29 @@ response so an exploring agent can walk the flow; the browser suite must keep th
 from __future__ import annotations
 
 import os
+from contextlib import closing
 from pathlib import Path
 
 from opportunity_app import STATIC_DIR
+from opportunity_app.accounts.auth import set_owner_sign_in
 from opportunity_app.api import create_app
+from opportunity_app.core.database import connect_product
 
 import outreach_fakes
 from apply_fake_ats import FakeApplyAgentFactory, FakeLeverPageClient, FakeSchemaClient
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+# What the owner types on the sandbox's sign-in page. They only ever guard a throwaway database on loopback.
+OWNER_USERNAME = "sandbox-owner"
+OWNER_PASSWORD = "Sandbox-Owner-1"  # gitleaks:allow (invented)
+
+
+def seed_owner_sign_in(platform_path: Path) -> None:
+    """Give the throwaway owner the username and password above."""
+    with closing(connect_product(platform_path)) as conn:
+        set_owner_sign_in(conn, OWNER_USERNAME, OWNER_PASSWORD, reset=True)
 
 
 def build_sandbox_app(

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from playwright.sync_api import expect
 
-from conftest import sign_in_as_owner, wait_for_results
+from conftest import OWNER_PASSWORD, OWNER_USERNAME, sign_in_as_owner, wait_for_results
 
 
 def _focused_description(page) -> str:
@@ -40,11 +40,13 @@ def test_skip_link_is_the_first_tab_stop_and_jumps_to_results(owner_page):
 
 
 def test_sign_in_form_submits_from_the_keyboard_alone(page):
-    """Enter inside the token field must submit; a click-only form locks out keyboards."""
+    """Enter inside the password field must submit; a click-only form locks out keyboards."""
     page.goto("/")
     page.wait_for_selector("#auth-gate.is-visible")
-    page.locator("#token-input").click()
-    page.keyboard.type("ui-suite-owner-token")
+    expect(page.locator("#auth-username")).to_be_focused()
+    page.keyboard.type(OWNER_USERNAME)
+    page.keyboard.press("Tab")
+    page.keyboard.type(OWNER_PASSWORD)
     page.keyboard.press("Enter")
     page.wait_for_selector("#auth-gate.is-visible", state="detached", timeout=15_000)
     wait_for_results(page)
@@ -114,7 +116,7 @@ def test_detail_panel_keeps_focus_inside_on_a_phone(owner_page):
 def test_sign_in_gate_keeps_focus_inside_and_hands_it_to_the_page(page):
     page.goto("/")
     page.wait_for_selector("#auth-gate.is-visible")
-    expect(page.locator("#auth-email")).to_be_focused()
+    expect(page.locator("#auth-username")).to_be_focused()
     escaped = _tab_stops_stay_inside(page, "#auth-gate", presses=8)
     assert not escaped, f"focus left the sign-in gate for: {sorted(set(escaped))}"
 

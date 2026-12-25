@@ -71,6 +71,9 @@ USER_SESSION_COOKIE = "pipeline_user_session"
 LAUNCH_TICKET_SECONDS = 60
 LAUNCH_SESSION_SECONDS = 60 * 60 * 24 * 30
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost")
+# Wrong passwords allowed in the window before the sign-in page has to wait. The launcher still signs in meanwhile.
+PASSWORD_FAILURE_LIMIT = 10
+PASSWORD_FAILURE_WINDOW_SECONDS = 15 * 60
 
 
 def _session_signature(access_token: str) -> str:
@@ -221,6 +224,9 @@ class AppRuntime:
     # only as hashes with their expiry. See create_launch_ticket.
     launch_tickets: dict[str, float] = field(default_factory=dict)
     launch_tickets_lock: threading.Lock = field(default_factory=threading.Lock)
+    # When each recent wrong password was given. One window for the whole app: every browser reaches it from loopback.
+    password_failures: deque[float] = field(default_factory=deque)
+    password_failures_lock: threading.Lock = field(default_factory=threading.Lock)
     rate_windows: dict[str, deque[float]] = field(default_factory=lambda: defaultdict(deque))
     metrics: dict[str, Any] = field(default_factory=_new_metrics)
     traces: deque[dict[str, Any]] = field(default_factory=lambda: deque(maxlen=200))

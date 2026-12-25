@@ -5,6 +5,7 @@
     python -m opportunity_app.setup status        what is configured, what is missing, what each key unlocks
     python -m opportunity_app.setup validate      check config/profile.json before scoring with it
     python -m opportunity_app.setup set-key NAME  store one secret in .env without echoing it
+    python -m opportunity_app.setup set-password  choose or reset the sign-in page's username and password
 
 Every command is idempotent and safe to repeat. Nothing here overwrites a value
 the student already set, prints a secret, or reaches the network. Add --json
@@ -565,6 +566,31 @@ def set_key(paths: Paths, name: str, value: str | None = None) -> str:
     return f"Saved {name} to .env."
 
 
+def set_password(paths: Paths) -> str:
+    """Choose or reset the username and password for the sign-in page, typed here and never shown."""
+    from contextlib import closing
+
+    from .accounts.auth import owner_sign_in, set_owner_sign_in
+    from .core.database import connect_product
+
+    if not sys.stdin.isatty():
+        raise SystemExit("Run this yourself in a terminal: it asks for the password without showing it.")
+    target = os.environ.get("DATABASE_URL") or read_env(paths.env).get("DATABASE_URL") or paths.platform_db
+    if target == paths.platform_db and not paths.platform_db.exists():
+        raise SystemExit("There is no database yet; run `python -m opportunity_app.setup init` first.")
+    with closing(connect_product(target)) as conn:
+        current = owner_sign_in(conn)["username"]
+        username = input(f"Username [{current}]: " if current else "Username: ").strip() or current
+        password = getpass.getpass("New password (12+ characters, upper and lower case, a number): ")
+        if getpass.getpass("New password again: ") != password:
+            raise SystemExit("The two passwords do not match; nothing changed.")
+        try:
+            saved = set_owner_sign_in(conn, username, password, reset=True)
+        except ValueError as exc:
+            raise SystemExit(f"{exc}; nothing changed.") from exc
+    return f"Saved. Sign in as {saved['username']}."
+
+
 def _print(report: Any, as_json: bool) -> None:
     if as_json:
         print(json.dumps(report, indent=2))
@@ -585,6 +611,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("status", help="Report configuration and optional integrations")
     sub.add_parser("validate", help="Check config/profile.json")
     sub.add_parser("programs", help="Check config/early_programs.local.json")
+    sub.add_parser("set-password", help="Choose or reset the username and password for the sign-in page")
     key_parser = sub.add_parser("set-key", help="Store one secret in .env (reads it hidden, or from stdin)")
     key_parser.add_argument("name")
     return parser
@@ -612,6 +639,9 @@ def main(argv: list[str] | None = None) -> int:
         report = programs_report(paths)
         _print(report, args.json)
         return 0 if report["ok"] else 1
+    if args.command == "set-password":
+        _print(set_password(paths), args.json)
+        return 0
     _print(set_key(paths, args.name), args.json)
     return 0
 

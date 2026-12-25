@@ -732,9 +732,10 @@ def sign_out(page):
 def test_signing_out_during_the_turn_stops_the_polling(apply_ready, owner_page, live_server, canned_agent):
     reach_the_turn(owner_page, canned_agent, wait=20.0)
     sign_out(owner_page)
-    owner_page.fill("#token-input", "not-the-token")
+    owner_page.fill("#auth-username", "sandbox-owner")
+    owner_page.fill("#auth-password", "not-the-password")
     owner_page.click("#auth-submit")
-    expect(owner_page.locator("#auth-error")).to_have_text("That token was not accepted.")
+    expect(owner_page.locator("#auth-error")).to_have_text("That username or password is not right.")
     polled = []
     owner_page.on("request", lambda request: polled.append(request.url) if "/apply-agent/runs/" in request.url else None)
     owner_page.wait_for_timeout(3500)

@@ -36,7 +36,7 @@ if str(REPO_ROOT / "tests") not in sys.path:
 from helpers_platform import build_and_migrate_fresh  # noqa: E402
 
 import outreach_fakes  # noqa: E402,F401  (the restored_environment fixture reads outreach_fakes.SETTINGS_ENV)
-from sandbox_app import build_sandbox_app  # noqa: E402
+from sandbox_app import OWNER_PASSWORD, OWNER_USERNAME, build_sandbox_app, seed_owner_sign_in  # noqa: E402
 
 OWNER_TOKEN = "ui-suite-owner-token"
 EMPLOYER_TOKEN = "ui-suite-employer-token"
@@ -135,6 +135,7 @@ def live_server(tmp_path_factory: pytest.TempPathFactory):
     """Serve the real app over HTTP against a seeded temporary database."""
     root = tmp_path_factory.mktemp("ui-platform")
     _, platform_path = build_and_migrate_fresh(root)
+    seed_owner_sign_in(platform_path)
     pristine_path = root / "pristine.db"
     shutil.copyfile(platform_path, pristine_path)
     # The wiring (offline fakes, temp storage, Apply for me on the fictional listing) is shared with scripts/serve_for_testing.py.
@@ -299,10 +300,11 @@ def page_is_clean(request: pytest.FixtureRequest):
         pytest.fail(f"The page reported runtime failures:\n{collected.report()}", pytrace=False)
 
 
-def sign_in_as_owner(page, token: str = OWNER_TOKEN) -> None:
-    """Complete the owner-invitation sign-in and wait for the gate to close."""
+def sign_in_as_owner(page) -> None:
+    """Sign in with the owner's username and password and wait for the gate to close."""
     page.wait_for_selector("#auth-gate.is-visible")
-    page.fill("#token-input", token)
+    page.fill("#auth-username", OWNER_USERNAME)
+    page.fill("#auth-password", OWNER_PASSWORD)
     page.click("#auth-submit")
     page.wait_for_selector("#auth-gate.is-visible", state="detached", timeout=15_000)
 

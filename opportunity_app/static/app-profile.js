@@ -29,7 +29,7 @@
   const { loadingLine, runViewLoad, sectionSubnav, tagSection } = App;
 
   // From app-session.js.
-  const { showAuth } = App;
+  const { credentialsForm, showAuth } = App;
 
   function renderProfileEditor(payload) {
     const profile = payload.profile || {};
@@ -731,8 +731,27 @@
     return section;
   }
 
-  function accountSection() {
+  // Only the owner has a username; a student account signs in with its email.
+  function signInBlock(section, current) {
+    if (current.error || state.userId !== "local-user") return;
+    const block = element("div", "account-sign-in");
+    block.appendChild(element("h3", "", "Username and password"));
+    block.appendChild(element("p", "profile-help", current.password_set
+      ? `You sign in as ${current.username}. Changing the password does not sign out browsers that are already signed in.`
+      : "None chosen yet, so only Open Pipeline can sign you in. Choose them to use the sign-in page too."));
+    block.appendChild(credentialsForm(current, (saved) => {
+      const next = element("div");
+      signInBlock(next, saved);
+      const status = next.querySelector(".form-status");
+      status.textContent = `Saved. Sign in as ${saved.username}.`;
+      block.replaceWith(next.firstChild);
+    }));
+    section.appendChild(block);
+  }
+
+  function accountSection(signIn) {
     const section = element("section", "profile-card account-section");
+    signInBlock(section, signIn);
     section.appendChild(element("h3", "", "Export or permanently delete"));
     section.appendChild(element("p", "profile-help", "Export downloads everything the app keeps for your account. Delete removes your private data and files for good; it cannot be undone."));
     const actions = element("div", "tracker-exports profile-actions-row");
@@ -794,7 +813,7 @@
     return section;
   }
 
-  function renderProfile(profilePayload, resumesPayload = null, connections = { items: [] }, preferences = {}, events = { items: [] }, applications = { items: [] }, dossier = {settings: {}, items: [], shares: []}, extensionDevices = {items: []}, automation = null, automationActions = null) {
+  function renderProfile(profilePayload, resumesPayload = null, connections = { items: [] }, preferences = {}, events = { items: [] }, applications = { items: [] }, dossier = {settings: {}, items: [], shares: []}, extensionDevices = {items: []}, automation = null, automationActions = null, signIn = {error: "not read"}) {
     els.results.replaceChildren();
     els.results.removeAttribute("role");
     els.resultCount.textContent = "Your career profile";
@@ -855,7 +874,7 @@
     els.results.appendChild(tagSection(notificationSettingsSection(connections, preferences, events, applications, automation), "alerts", "Connections and alerts"));
     els.results.appendChild(tagSection(dossierSection(dossier), "dossier", "Evidence dossier"));
     els.results.appendChild(tagSection(extensionSection(extensionDevices), "extension", "Browser extension"));
-    els.results.appendChild(tagSection(accountSection(), "account", "Account"));
+    els.results.appendChild(tagSection(accountSection(signIn), "account", "Account"));
     sectionSubnav();
     els.results.setAttribute("aria-busy", "false");
   }
@@ -863,7 +882,7 @@
   async function loadProfile() {
     await runViewLoad({ views: ["profile"], placeholder: loadingLine("Loading your private profile…") }, async ({ isCurrent }) => {
       const automationRead = startAutomationRead();
-      const [profile, resumes, connections, preferences, events, applications, dossier, extensionDevices, automation, ...automationLists] = await Promise.all([
+      const [profile, resumes, connections, preferences, events, applications, dossier, extensionDevices, automation, signIn, ...automationLists] = await Promise.all([
         api("/api/v1/profile"),
         api("/api/v1/resumes"),
         api("/api/v1/connections"),
@@ -874,6 +893,7 @@
         api("/api/v1/extension/devices"),
         // A failure here shows in the Automation section instead of blanking the page.
         api("/api/v1/automation").catch((error) => ({ error })),
+        state.userId === "local-user" ? api("/api/v1/auth/credentials").catch((error) => ({ error })) : { error: null, password_set: false, username: "" },
         ...automationListRequests().map((request) => request.catch((error) => ({ error }))),
       ]);
       if (!isCurrent()) return;
@@ -888,7 +908,7 @@
         };
       }
       const automationActions = Object.fromEntries(AUTOMATION_LIST_KEYS.map((key, index) => [key, automationLists[index]]));
-      renderProfile(profile, resumes, connections, preferences, events, applications, dossier, extensionDevices, overview, automationActions);
+      renderProfile(profile, resumes, connections, preferences, events, applications, dossier, extensionDevices, overview, automationActions, signIn);
     });
   }
 

@@ -252,6 +252,14 @@
     </section>
   </dialog>
 
+  <dialog id="credentials-dialog" class="capture-dialog credentials-dialog" aria-labelledby="credentials-title">
+    <p class="eyebrow">Sign-in</p>
+    <h2 id="credentials-title">Choose a username and password</h2>
+    <p class="refresh-lede">You'll use them on the sign-in page, for example when you open the app from a bookmark.</p>
+    <div id="credentials-body"></div>
+    <button id="credentials-later" class="text-button" type="button">Not now</button>
+  </dialog>
+
   <aside id="detail-panel" class="detail-panel" role="dialog" aria-modal="true" aria-labelledby="detail-title" aria-hidden="true" inert hidden>
     <div class="detail-toolbar">
       <p class="eyebrow">Opportunity detail</p>
@@ -266,37 +274,30 @@
       <span class="brand-mark is-large" aria-hidden="true">OP</span>
       <p class="eyebrow">Private workspace</p>
       <h2 id="auth-title">Open your pipeline</h2>
-      <p>The launcher signs you in for you: open <strong>Open Pipeline</strong>, or run <code>python -m opportunity_app.launch open</code>. Otherwise use your registered email, or the owner token (<code>PIPELINE_WEB_TOKEN</code> in <code>.env</code>).</p>
+      <p id="auth-help">Sign in with your username and password.</p>
       <label>
-        <span>Email</span>
-        <input id="auth-email" type="email" autocomplete="username">
+        <span>Username</span>
+        <input id="auth-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="320" required>
       </label>
       <label>
         <span>Password</span>
-        <input id="auth-password" type="password" autocomplete="current-password">
+        <input id="auth-password" name="password" type="password" autocomplete="current-password" maxlength="512" required>
       </label>
-      <label>
-        <span>Owner token (alternative)</span>
-        <input id="token-input" type="password" autocomplete="off">
-      </label>
-      <button id="auth-submit" class="primary-button" type="submit">Continue</button>
+      <button id="auth-submit" class="primary-button" type="submit">Sign in</button>
       <p id="auth-error" class="form-error" role="alert"></p>
+      <details id="auth-forgot">
+        <summary>Forgot your username or password?</summary>
+        <p><strong>Open Pipeline</strong> still opens the app signed in, and Profile shows your username there. To set a new password, run this in a terminal in the app's folder, on the computer the app runs on:</p>
+        <p><code>python -m opportunity_app.setup set-password</code></p>
+      </details>
+    </form>
+    <form id="register-form" class="auth-card" hidden>
       <details>
-        <summary>Register this local owner</summary>
-        <label><span>Invitation</span><input id="register-invite" type="password" autocomplete="off"></label>
+        <summary>Create a student account</summary>
         <label><span>Name</span><input id="register-name" autocomplete="name"></label>
         <label><span>Email</span><input id="register-email" type="email" autocomplete="username"></label>
-        <label><span>Password (12+ characters, mixed case and number)</span><input id="register-password" type="password" autocomplete="new-password"></label>
-        <button id="register-submit" class="secondary-button" type="button">Register</button>
-      </details>
-      <details>
-        <summary>Recover access</summary>
-        <label><span>Email</span><input id="recovery-email" type="email"></label>
-        <button id="recovery-request" class="secondary-button" type="button">Create recovery challenge</button>
-        <label><span>Challenge ID</span><input id="recovery-id"></label>
-        <label><span>Six-digit code</span><input id="recovery-code" inputmode="numeric" pattern="[0-9]{6}"></label>
-        <label><span>New password</span><input id="recovery-password" type="password" autocomplete="new-password"></label>
-        <button id="recovery-complete" class="secondary-button" type="button">Set new password</button>
+        <label><span>Password (12+ characters, upper and lower case, a number)</span><input id="register-password" type="password" autocomplete="new-password"></label>
+        <button id="register-submit" class="secondary-button" type="submit">Create account</button>
       </details>
     </form>
   </section>
