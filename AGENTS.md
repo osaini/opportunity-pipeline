@@ -193,16 +193,16 @@ to `main`, except `portability`:
 | Job | Runs | When |
 | --- | --- | --- |
 | `test` | `compileall`; the unit suite in parallel; `tests.test_scheduled_tasks` and `tests.test_postgres` serially (postgres skips here); `check-js-syntax.mjs`; the extension unit tests; `pip-audit` | every run |
-| `ui` | `tests/ui` in Chromium, the `visual` marker deselected (baselines are per platform), traces kept on failure | every run |
-| `browser-python` | the eight Playwright-driven unittest modules of section 3 under `xvfb-run` (the first two Lever ones, `tests.test_apply_fake_lever` and `tests.test_apply_lever_browser`, add about 5.5 minutes run serially and headless on a 16-core machine; the two Finish in browser ones, `tests.test_apply_lever_handoff_browser` and `tests.test_apply_lever_handoff_e2e`, were not timed on their own), browser tests required, 40 minute limit | every run |
+| `ui` | `tests/ui` in Chromium, the `visual` marker deselected (baselines are per platform), traces kept on failure; dealt out over 3 machines (`ui-shard`), with `ui` as the one result branch protection requires | every run |
+| `browser-python` | the eight Playwright-driven unittest modules of section 3 under `xvfb-run`, browser tests required; about 35 minutes on one machine, so dealt out over 7 (`browser-python-shard`, 20 minute limit each), with `browser-python` as the one result. `tests/conftest.py` does the dealing (`PIPELINE_TEST_SHARD=2/7`); `tests/test_ci_shards.py` checks that no test is lost | every run |
 | `extension-browser` | `npm ci`, then `npm run test:extension:browser` | every run |
 | `api-fuzz` | `run_api_fuzz.py --max-examples 20` with the two virtualenvs | every run |
 | `postgres` | `tests.test_postgres` against a `postgres:17` service | every run |
 | `secrets` | gitleaks, and `scripts/check_personal_data.py --all` over every commit of the PR | every run |
-| `portability` | the full serial `unittest discover` on Windows and macOS (Python 3.12) and Ubuntu (3.11), then `setup init`, `validate` and `status` on a clean checkout, then the extension unit tests | pushes to `main` and manual dispatch only, **not pull requests** |
+| `portability` | the full serial `unittest discover` on Windows (Python 3.12) and Ubuntu (3.11), and on macOS only when a manual run ticks `macos`, then `setup init`, `validate` and `status` on a clean checkout, then the extension unit tests | pushes to `main` and manual dispatch only, **not pull requests** |
 
 The portability matrix is the only place `tests/test_scheduled_tasks.py` runs on Windows
-and the unit suite runs on macOS. Run it from the Actions tab (CI, Run workflow) on your
+and, when asked, the unit suite runs on macOS. Run it from the Actions tab (CI, Run workflow) on your
 branch before merging anything that touches paths, files or processes (rule 15, section 8).
 
 **Guards for refactors.** These tests exist so that moving code cannot silently
@@ -389,7 +389,7 @@ is enforced by a guard in section 4 where one can be, and by review where it can
     never new against new) and measured numbers. Name any small observable difference in the PR.
 15. Think cross-platform. Compare times at the app's precision (NTFS keeps 100 ns file times).
     Match file names against the real directory listing (macOS does not correct case). Run the
-    full `workflow_dispatch` CI, Windows and macOS included, before merging a change to paths,
+    full `workflow_dispatch` CI, Windows included (tick `macos` once someone runs a copy there), before merging a change to paths,
     files or processes.
 16. A defect you find and do not fix goes into [`docs/known-defects.md`](docs/known-defects.md);
     fixing one deletes its entry in the same PR.
