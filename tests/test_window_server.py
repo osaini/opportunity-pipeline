@@ -6,6 +6,7 @@ import os
 import socket
 import sys
 import tempfile
+import types
 import unittest
 from contextlib import redirect_stderr
 from io import StringIO
@@ -110,7 +111,11 @@ class LaunchTests(WindowServerCase):
 class FeatureTests(WindowServerCase):
     def test_a_contact_form_with_no_window_says_why_and_that_nothing_was_sent(self):
         self.listener.close()
-        with FormSubmitter(headed=True, person_wait=5, resolve=lambda *_a, **_k: ["93.184.216.34"], route_hook=lambda _route: None) as submitter:
+        # A stand-in for the package, so this runs where Playwright is not installed.
+        package = types.ModuleType("playwright.sync_api")
+        package.sync_playwright = lambda: mock.Mock(start=FakePlaywright)
+        with mock.patch.dict(sys.modules, {"playwright": types.ModuleType("playwright"), "playwright.sync_api": package}), \
+                FormSubmitter(headed=True, person_wait=5, resolve=lambda *_a, **_k: ["93.184.216.34"], route_hook=lambda _route: None) as submitter:
             result = submitter.submit("https://acme.example/contact", identity={}, subject="s", body="b", attachment=None, name="t")
         self.assertEqual((result["outcome"], result["note"]), ("failed", f"{ws.NOT_ANSWERING}. Nothing was sent"))
 
