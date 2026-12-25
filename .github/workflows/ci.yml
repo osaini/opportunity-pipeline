@@ -8,6 +8,15 @@ on:
   # Run everything, portability included, on a branch before merging a change
   # that touches paths, processes, or setup: Actions > CI > Run workflow.
   workflow_dispatch:
+    inputs:
+      macos:
+        description: Also run the portability job on macOS (nobody runs a copy there now)
+        type: boolean
+        default: false
+# A new push to a pull request cancels the run it replaces. Runs on main and manual runs are never cancelled.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.number) || github.run_id }}
+  cancel-in-progress: true
 permissions:
   contents: read
   pull-requests: read
@@ -49,10 +58,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {os: windows-latest, python: "3.12"}
-          - {os: macos-latest, python: "3.12"}
-          - {os: ubuntu-latest, python: "3.11"}
+        # macOS only when a manual run asks for it.
+        include: ${{ fromJSON(inputs.macos && '[{"os":"windows-latest","python":"3.12"},{"os":"ubuntu-latest","python":"3.11"},{"os":"macos-latest","python":"3.12"}]' || '[{"os":"windows-latest","python":"3.12"},{"os":"ubuntu-latest","python":"3.11"}]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -82,11 +89,15 @@ jobs:
           python -m opportunity_app.setup --json status
       - run: node tests/extension/run_tests.mjs
 
-  ui:
+  ui-shard:
     # Browser-driven UI/UX checks: page smoke, the student journey, axe
     # accessibility scans, keyboard/focus behaviour, and the responsive matrix.
     # Kept separate from `test` so the fast unittest feedback loop is unaffected
-    # by a browser download.
+    # by a browser download. About 12 minutes on one machine, so tests/conftest.py deals the tests out over several.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -107,15 +118,26 @@ jobs:
       # Visual baselines are per-platform and are not committed for Linux, so the
       # `visual` marker stays deselected here (see tests/ui/visual.py).
       - run: python -m pytest tests/ui -v --tracing=retain-on-failure --output=output/ui-artifacts
+        env:
+          PIPELINE_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Upload failure traces
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.shard }}
           path: output/ui-artifacts
           retention-days: 7
 
-  browser-python:
+  ui:
+    # One result for the shards above, under the name branch protection requires. always(): a skipped required check
+    # would count as passed, so this runs and fails when any shard failed or was cancelled.
+    needs: ui-shard
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.ui-shard.result }}" = success
+
+  browser-python-shard:
     # The Python tests that drive a real Chromium through Playwright: the contact-form
     # submitter (tests.test_outreach_forms), the apply agent's fixtures and fake
     # Greenhouse (tests.test_apply_fixtures), the apply agent itself run against that
@@ -134,8 +156,13 @@ jobs:
     # lets the one headed launch test run for real under a virtual display. A hung
     # Playwright call would otherwise run to GitHub's six-hour limit.
     # The handoff modules sit out real waits (the guard after a typed code, the outcome window): measured locally
-    # at about 11 minutes for the agent and e2e modules alone, so 20 minutes was not enough once they were all here.
-    timeout-minutes: 40
+    # at about 11 minutes for the agent and e2e modules alone. All of it took 35 minutes on one machine (2026-12-25), so
+    # tests/conftest.py deals the tests out over several. One at a time on each: some measure real time and fail under load.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7]
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -153,10 +180,20 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('requirements-ui.txt') }}
       - run: python -m playwright install --with-deps chromium
-      - run: xvfb-run -a python -m unittest tests.test_outreach_forms tests.test_apply_fixtures tests.test_apply_agent_browser tests.test_apply_handoff_e2e tests.test_apply_fake_lever tests.test_apply_lever_browser tests.test_apply_lever_handoff_browser tests.test_apply_lever_handoff_e2e -v
+      - run: xvfb-run -a python -m pytest -c pytest-unit.ini -v -p no:cacheprovider --durations=10 tests/test_outreach_forms.py tests/test_apply_fixtures.py tests/test_apply_agent_browser.py tests/test_apply_handoff_e2e.py tests/test_apply_fake_lever.py tests/test_apply_lever_browser.py tests/test_apply_lever_handoff_browser.py tests/test_apply_lever_handoff_e2e.py
         env:
+          PIPELINE_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
           PIPELINE_REQUIRE_BROWSER_TESTS: "1"
           PIPELINE_HEADED_TESTS: "1"
+
+  browser-python:
+    # One result for the shards above, under the name branch protection requires. always(): a skipped required check
+    # would count as passed, so this runs and fails when any shard failed or was cancelled.
+    needs: browser-python-shard
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.browser-python-shard.result }}" = success
 
   extension-browser:
     # Real MV3 persistent-context checks against a loopback ATS fixture. The
