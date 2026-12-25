@@ -49,7 +49,7 @@ HELP_MODULES = (
 )
 IMPORT_ONLY_MODULES = ("opportunity_app.api", "opportunity_app.pipeline_mailbox")
 # `python <path> ...`, run from the repository root.
-HELP_SCRIPTS = ("pipeline.py", "scripts/check_personal_data.py", "scripts/run_api_fuzz.py")
+HELP_SCRIPTS = ("pipeline.py", "scripts/check_personal_data.py", "scripts/run_api_fuzz.py", "scripts/remote_link.py")
 # Scripts that are parsed, not run: pipeline_mailbox.py resolves the main checkout's mailbox, and serve_for_testing.py takes
 # several seconds to import. Both must still parse and define `main` behind a __main__ guard.
 PARSE_ONLY_SCRIPTS = ("scripts/pipeline_mailbox.py", "scripts/serve_for_testing.py")

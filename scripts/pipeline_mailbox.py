@@ -8,7 +8,9 @@ this instead, and never fall back to that tool when this fails.
     py -3 scripts/pipeline_mailbox.py search "label:opportunities" [--max N]
     py -3 scripts/pipeline_mailbox.py thread THREAD_ID
 
-(python3 on macOS and Linux.) Run it from the checkout where the app runs; from
+(python3 on macOS and Linux.) Run it from the checkout where the app runs, or from
+one whose .env names the computer it runs on (PIPELINE_REMOTE_HOST and
+PIPELINE_REMOTE_ROOT), which runs it there over ssh; from
 a git worktree it finds the main checkout, whose .env and database hold the
 connection. It opens that database read-only and only ever makes Gmail GET
 requests. What it prints goes into the agent's conversation and to its model
@@ -21,6 +23,7 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -58,6 +61,29 @@ def resolve_root(explicit: str | None) -> Path:
         return CHECKOUT
     main = main_checkout()
     return main.resolve() if main is not None and main.resolve() != CHECKOUT.resolve() else CHECKOUT
+
+
+def remote_app(root: Path) -> tuple[str, str] | None:
+    """(host, folder) when this checkout's .env says the app runs on another computer and the connection is not here.
+
+    PIPELINE_REMOTE_HOST is the computer as ``ssh`` knows it and PIPELINE_REMOTE_ROOT the app's folder there.
+    """
+    if has_connection_files(root):
+        return None
+    try:
+        env = (root / ".env").read_text(encoding="utf-8-sig")
+    except OSError:
+        return None
+    found = [re.search(rf"(?m)^\s*{key}\s*=[ \t]*(\S.*?)\s*$", env) for key in ("PIPELINE_REMOTE_HOST", "PIPELINE_REMOTE_ROOT")]
+    if not all(found) or found[0].group(1).startswith("-"):
+        return None
+    return found[0].group(1), found[1].group(1)
+
+
+def run_remote(host: str, folder: str, arguments: list[str]) -> int:
+    """The same command in the app's own checkout over ssh. Every argument is quoted: a query is text there, never shell."""
+    command = f"cd {shlex.quote(folder)} && exec .venv/bin/python scripts/pipeline_mailbox.py {shlex.join(arguments)}"
+    return subprocess.run(["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "--", host, command]).returncode
 
 
 def take_options(argv: list[str]) -> tuple[str | None, list[str], list[str]]:
@@ -99,6 +125,10 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.reconfigure(errors="replace")  # a console that cannot show a path's characters must not hide the message
     explicit, options, rest = take_options(list(sys.argv[1:] if argv is None else argv))
     root = resolve_root(explicit)
+    remote = None if explicit else remote_app(root)
+    if remote is not None:
+        print(f"Pipeline checkout: {remote[0]}:{remote[1]}", file=sys.stderr)
+        return run_remote(*remote, [*options, *rest])
     print(f"Pipeline checkout: {root}", file=sys.stderr)
     forwarded = ["--root", str(root), *options, *rest]
     python = app_python(root)

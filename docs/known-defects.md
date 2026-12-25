@@ -18,7 +18,7 @@ When you fix a defect, delete its entry in the same change and name it in the PR
 | --- | ---: | ---: | ---: | ---: |
 | Frontend (web UI) | 0 | 5 | 3 | 8 |
 | Browser extension | 0 | 1 | 0 | 1 |
-| Apply for me | 0 | 4 | 12 | 16 |
+| Apply for me | 0 | 5 | 12 | 17 |
 | Mail, Gmail and inboxes | 0 | 4 | 8 | 12 |
 | Outreach drafting, research, forms and CLI | 0 | 8 | 6 | 14 |
 | Agents and notifications | 0 | 1 | 1 | 2 |
@@ -26,7 +26,7 @@ When you fix a defect, delete its entry in the same change and name it in the PR
 | Scoring, scheduling and configuration | 1 | 2 | 8 | 11 |
 | Packaging and docs | 0 | 2 | 1 | 3 |
 | Test tooling | 0 | 0 | 2 | 2 |
-| **Total** | **1** | **31** | **42** | **74** |
+| **Total** | **1** | **32** | **42** | **75** |
 
 ## Start here: the high-severity entries
 
@@ -226,6 +226,14 @@ The first three were left open by PR #54 (the fail-closed net) and recorded here
 - **What happens:** `_end_child` lists the processes below the child, records them in `outcome.pids`, then calls `kill_tree`, which lists the tree a second time and kills what it finds. `_kill_survivors` re-checks only `outcome.pids` (and the child), so a process that started between the two listings is killed by pid but never looked at again; `killed_pids` names it and `closed_confirmed` can be True while it is still running. With `_process_table` returning the second listing only for the kill, a process that survives the kill, and `process_alive` True for it, `_end_child` sets `closed_confirmed` True. For a claim still `claimed`, row 7 ("couldn't confirm the window closed") is then skipped. It needs a process born within milliseconds of the kill that also survives `SIGKILL` or `taskkill /F`. Chromium's main process is listed long before (the ready snapshot), so this has not been seen.
 - **Suggested fix:** Pass `kill_tree`'s targets to `_kill_survivors` with the recorded pids (record their start times first, as `_remember` does), or list the tree once more after the kill and repeat until nothing new appears.
 - **Regression suite:** tests/test_apply_handoff.py (a process that only the second listing finds and that survives the kill leaves `closed_confirmed` False)
+
+### On one Linux machine, the black boxes in Apply for me's pictures sit 12 to 18 px below the fields they cover
+
+- **Severity:** medium (found 2026-12-24 on an Ubuntu 26.04 server with Playwright 1.62 and 1.63; the same test passes on Windows and in CI)
+- **Where:** `opportunity_app/apply/agent.py` `_screenshot` (`page.screenshot(full_page=True, mask=...)`)
+- **What happens:** each mask was drawn lower than its field, so the top of the field showed. In the test form that was the question's own label; the answers stayed covered. A form laid out differently could show part of an answer. The cause was not found; that machine's default sans-serif font is WenQuanYi Zen Hei, which may matter. With the window opened on a Windows computer through `PIPELINE_WINDOW_SERVER`, the masks from the same server line up.
+- **Suggested fix:** after taking a picture, check that each masked field's box is solid in it, and drop the picture when one is not.
+- **Regression suite:** `tests/test_apply_agent_browser.py` `MaskingTests.test_every_sensitive_field_is_covered_in_the_picture_and_others_are_not`, run on such a machine
 
 ## Mail, Gmail and inboxes
 

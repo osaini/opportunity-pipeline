@@ -777,6 +777,9 @@ python -m opportunity_app.launch install-outreach    # optional: Mon/Thu deep se
 These use Task Scheduler on Windows, launchd on macOS, and systemd on Linux.
 `python -m opportunity_app.launch uninstall` removes them all.
 
+If the student has a home server, ask whether the app should run there instead, always on, with its windows still
+opening on the computer they sit at: [Running the app on a home server](docs/guide/scheduling.md#running-the-app-on-a-home-server).
+
 After that, the student opens the app with **`Open Pipeline.vbs`** (Windows) or
 **`Open Pipeline.command`** (macOS). Either can be double-clicked or pinned, and
 both sign in automatically, with no token to copy. The first time on macOS,

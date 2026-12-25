@@ -33,6 +33,7 @@ and closing it kills the run. Each shim starts the PowerShell script hidden and 
 | File | What it does | Used by |
 | --- | --- | --- |
 | `pipeline_mailbox.py` | Reads the pipeline's Gmail mailbox, read-only (`whoami`, `search`, `thread`). The sanctioned way for an agent to look at outreach mail; the reading itself is `opportunity_app/pipeline_mailbox.py`. | [`AGENTS.md`](../AGENTS.md) hard rule 6; `tests/test_pipeline_mailbox.py` |
+| `remote_link.py` | For an app that runs on a home server: keeps the SSH tunnel to its dashboard open, and runs the Playwright server that lets it open windows on this computer. | [`docs/guide/scheduling.md`](../docs/guide/scheduling.md); `tests/test_window_server.py` |
 | `serve_for_testing.py` | Serves the app on `127.0.0.1:8799` against a disposable, seeded database. | Exploratory testing, the fuzzer; `AGENTS.md` section 6 |
 | `run_api_fuzz.py` | Starts the sandbox server and fuzzes every operation in the OpenAPI schema with schemathesis, looking for unhandled exceptions. Needs the second virtualenv in [`docs/ui-testing.md`](../docs/ui-testing.md). | CI job `api-fuzz` |
 | `ui-test.ps1` | Wraps pytest for the browser suite with the `.venv-ui` interpreter; `-Setup` builds the environment. Anything scripted should call `.venv-ui/Scripts/python -m pytest tests/ui` directly. | [`docs/ui-testing.md`](../docs/ui-testing.md) |

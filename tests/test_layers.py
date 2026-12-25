@@ -133,7 +133,7 @@ LAYER_MEMBERS: dict[int, frozenset[str]] = {
     # writes the product database from the legacy one, so it sits beside schema, which it imports one way.
     1: _pkg("core", "schema settings_store profile_store company_tags") | _pkg("opportunities", "legacy legacy_sync"),
     # L2 integrations. Leaves: none of them imports another first-party module. This is exactly the integrations package.
-    2: _pkg("integrations", "agent_providers web_fetch gmail_client typesafe_decisions smtp_probe pdf"),
+    2: _pkg("integrations", "agent_providers web_fetch gmail_client typesafe_decisions smtp_probe pdf window_server"),
     # L3 domain.
     3: (
         _pkg("applications", "actions extension")

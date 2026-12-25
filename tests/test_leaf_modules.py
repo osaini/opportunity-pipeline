@@ -131,6 +131,7 @@ LEAVES: dict[str, tuple[set[str], set[str]]] = {
     # nor the mail reader. mail_message and timestamps are stdlib-only leaves.
     "opportunity_app/automation/background.py": (dotted("mail.message", "core.timestamps"), dotted("automation.ledger")),
     "opportunity_app/integrations/web_fetch.py": ({"httpx", "httpcore"}, set()),
+    "opportunity_app/integrations/window_server.py": (set(), set()),
     "opportunity_app/outreach/config.py": (dotted("integrations.agent_providers"), set()),
     "opportunity_app/outreach/contact_names.py": (set(), set()),
     "opportunity_app/outreach/batch.py": (dotted("integrations.agent_providers"), set()),
