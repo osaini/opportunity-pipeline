@@ -37,7 +37,8 @@ jobs:
       # Every browser script, extension script, Node test, and repo script parses. The script globs the folders, so a new file needs no edit here.
       - run: node scripts/check-js-syntax.mjs
       - run: node tests/extension/run_tests.mjs
-      - run: pip-audit -r requirements-web.lock -r requirements-test.txt
+      # CVE-2026-137940: Pillow's ImageMath can crash on a crafted image; no fixed version as of 2026-12-25, and nothing here uses ImageMath. Remove once one is out.
+      - run: pip-audit -r requirements-web.lock -r requirements-test.txt --ignore-vuln CVE-2026-137940
   portability:
     # Students run their own copies on Windows 10/11 and macOS, not only Linux.
     # This covers the unit suite, first-run setup, and the extension tests on
