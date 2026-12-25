@@ -89,6 +89,7 @@ from ..student.preparation import confirmed_facts
 from ..student.profile import ADDRESS_FIELDS
 from ..core.timestamps import parse_app_instant, utc_now
 from ..integrations.web_fetch import USER_AGENT, Resolver, close_browser, resolve_host, same_site, site_robots
+from ..integrations.window_server import WindowUnavailable, launch_browser
 
 FORM_STATES = ("found", "submitted", "unconfirmed", "needs_you", "failed")
 SUBMITTED_EVENT = "form_submitted"
@@ -1517,8 +1518,8 @@ class FormSubmitter:
         # Finish in browser and a rehearsal promise that nothing leaves before the student's press (or at all): every
         # channel a route never sees is closed for them. The app's own send keeps the page as it is.
         guarded = bool(self.person_wait or self.rehearse)
-        self._browser = self._playwright.chromium.launch(
-            headless=not self.headed, args=[*self._launch_args, *([GUARD_SWITCH] if guarded else [])])
+        self._browser = launch_browser(
+            self._playwright, headless=not self.headed, args=[*self._launch_args, *([GUARD_SWITCH] if guarded else [])])
         self._context = self._browser.new_context(service_workers="block", accept_downloads=False)
         self._context.route("**/*", self._route)
         if guarded:
@@ -1681,6 +1682,9 @@ class FormSubmitter:
                 return result
             try:
                 self._start()
+            except WindowUnavailable as exc:
+                result["note"] = f"{exc}. Nothing was sent"
+                return result
             except Exception as exc:  # noqa: BLE001 - missing package, missing browser, no display
                 result["note"] = f"Could not start the browser ({type(exc).__name__}). Install Playwright and Chromium: python -m playwright install chromium"
                 return result

@@ -60,6 +60,7 @@ from ..core.profile_store import read_stored_profile
 from ..core.settings_store import get_setting, put_setting, setting_updated_at
 from ..core.timestamps import parse_app_instant, utc_now
 from ..core.user_time import UserTimezone, user_timezone
+from ..integrations.window_server import WINDOW_ENV, window_problem
 from .agent_types import resume_may_be_with_ats, resume_with_ats, with_resume_note
 from .ats import CODE_MODE, claim_refusal, name_of
 from .greenhouse import ADAPTER_VERSION, ATS_GREENHOUSE, is_greenhouse_sender
@@ -1699,6 +1700,8 @@ class PlaywrightProbe:
         installed = self._installed()
         if installed:
             return installed
+        if os.environ.get(WINDOW_ENV, "").strip():
+            return window_problem()  # the window opens on the student's computer, so this one needs no display
         if sys.platform.startswith("linux") and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
             return LINUX_DISPLAY
         return ""

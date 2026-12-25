@@ -38,6 +38,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from .. import ROOT
 from ..integrations.web_fetch import Resolver, close_browser, resolve_host
+from ..integrations.window_server import WindowUnavailable, launch_browser
 from ..outreach.forms import CAPTCHA_WIDGETS, formatting_problem
 from ..outreach.render import request_allowed
 from .agent_types import (
@@ -932,7 +933,7 @@ class GreenhouseAdapter(AdapterBase):
 # --- The agent --------------------------------------------------------------------------------------------------------
 
 def _launch_browser(playwright: Any, **options: Any) -> Any:
-    return playwright.chromium.launch(**options)
+    return launch_browser(playwright, **options)
 
 
 def _new_context(browser: Any, **options: Any) -> Any:
@@ -1941,6 +1942,8 @@ class ApplyAgent:
         self._progress("open")
         try:
             self._start()
+        except WindowUnavailable as exc:   # one of window_server's own sentences, never Playwright's
+            raise _Stop("failed", str(exc)) from None
         except Exception:  # noqa: BLE001 - no package, no browser build, no display
             raise _Stop("failed", INSTALL)
         html = self._open(page_url)

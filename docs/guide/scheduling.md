@@ -75,4 +75,21 @@ one-minute watchdog trigger restarts it if sleep or shutdown ended it.
 The script resolves `py`/`python` explicitly, because Task Scheduler runs with a
 minimal environment where a bare `py` often isn't on `PATH`.
 
+## Running the app on a home server
+
+The app can run on another computer of yours that is always on, while you keep using it from the one you sit at. It stays
+loopback-only on both; an SSH tunnel joins them. Run it in one place only: two live copies would both act on your mail.
+
+1. On the server, set the app up as usual (`SETUP.md`), move your data there with the app stopped, and run
+   `python -m opportunity_app.launch install-autostart`. Leave `PIPELINE_SKIP_SIGN_IN` off if anyone else has an account on it.
+2. In `.env` on the computer you sit at, set `PIPELINE_REMOTE_HOST` (the server as `ssh` knows it, signing in with a key)
+   and `PIPELINE_REMOTE_ROOT` (the app's folder there).
+3. For windows, put the same `PIPELINE_WINDOW_SERVER=ws://127.0.0.1:PORT/SECRET` in `.env` on both, with a long random
+   secret, and install the same Playwright version on both.
+4. Keep `py -3 scripts/remote_link.py` running (`python3` on macOS and Linux). `http://127.0.0.1:8765` is then the server's app.
+
+What runs where: the dashboard, searches, email and automation run on the server, whether or not your computer is on.
+**Finish in browser** and **Apply for me** open their windows on your computer, so it must be on and signed in; when it is
+not, they say so and send nothing. `scripts/pipeline_mailbox.py` run on your computer reads the mailbox on the server.
+
 Back to the [README](../../README.md) index.

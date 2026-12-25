@@ -17,7 +17,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pip-audit
-      - run: pip-audit -r requirements-web.lock
+      # CVE-2026-137940: Pillow's ImageMath can crash on a crafted image; no fixed version as of 2026-12-25, and nothing here uses ImageMath. Remove once one is out.
+      - run: pip-audit -r requirements-web.lock --ignore-vuln CVE-2026-137940
       - run: pip-audit -r requirements-ui.txt
       - run: pip-audit -r requirements-fuzz.txt
   node:

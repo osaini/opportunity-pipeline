@@ -9,6 +9,7 @@ import importlib.util
 import io
 import json
 import os
+import shlex
 import sys
 import tempfile
 import unittest
@@ -584,6 +585,34 @@ class LauncherTests(unittest.TestCase):
             run.return_value.stdout = f"{self.main / '.git'}\n"
             self.assertEqual(self.launcher.main_checkout(), self.main)
         self.assertEqual(run.call_args.kwargs["cwd"], self.worktree)
+
+    def remote_env(self, text="PIPELINE_REMOTE_HOST=server\nPIPELINE_REMOTE_ROOT=/srv/my app\n"):
+        (self.worktree / ".env").write_text(text, encoding="utf-8")
+
+    def run_main(self, *argv):
+        with self.git_says(self.worktree / ".git"), mock.patch.object(self.launcher.subprocess, "run") as run, redirect_stderr(io.StringIO()) as err:
+            run.return_value.returncode = 0
+            code = self.launcher.main(list(argv))
+        return code, run, err.getvalue()
+
+    def test_an_app_on_another_computer_is_read_there_with_every_argument_quoted(self):
+        self.remote_env()
+        code, run, err = self.run_main("--user", "u", "search", "from:a@b.example; rm -rf ~ $(id)", "--max", "3")
+        command = run.call_args.args[0]
+        self.assertEqual((code, command[0], command[-3:-1]), (0, "ssh", ["--", "server"]))
+        self.assertEqual(shlex.split(command[-1]), ["cd", "/srv/my app", "&&", "exec", ".venv/bin/python", "scripts/pipeline_mailbox.py",
+                                                    "--user", "u", "search", "from:a@b.example; rm -rf ~ $(id)", "--max", "3"])
+        self.assertIn("server:/srv/my app", err)
+
+    def test_a_connection_here_a_half_setting_or_an_option_for_a_host_is_not_sent_elsewhere(self):
+        for text in ("PIPELINE_REMOTE_HOST=server\n", "PIPELINE_REMOTE_HOST=\nPIPELINE_REMOTE_ROOT=/srv/app\n",
+                     "PIPELINE_REMOTE_HOST=-oProxyCommand=x\nPIPELINE_REMOTE_ROOT=/srv/app\n"):
+            with self.subTest(text):
+                self.remote_env(text)
+                self.assertIsNone(self.launcher.remote_app(self.worktree))
+        self.app_files(self.worktree)
+        self.remote_env()
+        self.assertIsNone(self.launcher.remote_app(self.worktree))
 
     def test_leading_options_are_taken_and_a_query_starting_with_a_minus_is_left_alone(self):
         self.assertEqual(self.launcher.take_options(["--root", "R", "--user", "u", "search", "-in:sent"]),
