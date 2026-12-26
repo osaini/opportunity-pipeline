@@ -21,7 +21,8 @@
 
   // From app-session.js.
   const {
-    REFRESH_POLL_MS, hideAuth, loadSystemStatus, pollRefresh, renderRefresh, renderSystemStatus, showAuth,
+    REFRESH_POLL_MS, hideAuth, loadSystemStatus, offerCredentials, pollRefresh, renderRefresh, renderSystemStatus,
+    showAuth,
   } = App;
 
   // From app-opportunities.js.
@@ -57,6 +58,7 @@
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
     try {
       await api("/api/v1/session", { method: "POST", body: JSON.stringify({ launch_ticket: match[1] }) });
+      state.launched = true;
     } catch {
       // Fall through to the session check, which shows the sign-in gate.
       state.launchTicketFailed = true;
@@ -68,6 +70,7 @@
       await redeemLaunchTicket();
       const session = await api("/api/v1/session");
       hideAuth(session);
+      offerCredentials();
       await flushOutbox();
       const initialView = viewForPath(window.location.pathname);
       state.view = initialView;
@@ -88,14 +91,11 @@
     event.preventDefault();
     els.authError.textContent = "";
     els.authSubmit.disabled = true;
-    els.authSubmit.textContent = "Opening…";
-    const usedToken = Boolean(els.tokenInput.value);
+    els.authSubmit.textContent = "Signing in…";
     try {
       const session = await api("/api/v1/session", {
         method: "POST",
-        body: JSON.stringify(usedToken
-          ? { token: els.tokenInput.value }
-          : { email: els.authEmail.value, password: els.authPassword.value }),
+        body: JSON.stringify({ username: els.authUsername.value.trim(), password: els.authPassword.value }),
       });
       hideAuth(session);
       // The submit button focus vanishes with the gate; land on the page heading.
@@ -108,55 +108,26 @@
       if (match) await openDetail(decodeURIComponent(match[1]), { updateHistory: false });
     } catch (error) {
       showAuth(
-        isAuthError(error) ? "That token was not accepted." : error.message,
-        { focus: usedToken ? els.tokenInput : els.authEmail }
+        isAuthError(error) ? "That username or password is not right." : error.message,
+        { focus: els.authPassword }
       );
     } finally {
       els.authSubmit.disabled = false;
-      els.authSubmit.textContent = "Continue";
+      els.authSubmit.textContent = "Sign in";
     }
   });
 
-  document.getElementById("register-submit").addEventListener("click", async () => {
+  els.registerForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
     els.authError.textContent = "";
     try {
       const result = await api("/api/v1/auth/register", {method: "POST", body: JSON.stringify({
-        // A blank invitation is no invitation; "" fails the server's length rule.
-        invite_token: document.getElementById("register-invite").value.trim() ? document.getElementById("register-invite").value : null,
         display_name: document.getElementById("register-name").value,
         email: document.getElementById("register-email").value,
         password: document.getElementById("register-password").value,
       })});
-      els.authEmail.value = result.email;
-      els.authError.textContent = "Registration complete. Sign in with your email and password.";
-    } catch (error) { els.authError.textContent = error.message; }
-  });
-
-  document.getElementById("recovery-request").addEventListener("click", async () => {
-    els.authError.textContent = "";
-    try {
-      const result = await api("/api/v1/auth/recovery", {method: "POST", body: JSON.stringify({email: document.getElementById("recovery-email").value})});
-      if (result.challenge_id) {
-        document.getElementById("recovery-id").value = result.challenge_id;
-        document.getElementById("recovery-code").value = result.sandbox_code;
-      }
-      els.authError.textContent = result.delivery === "unavailable"
-        ? "Email recovery is not set up on this computer. Open the app with the launcher (Open Pipeline, or python -m opportunity_app.launch open) to sign in without a password."
-        : result.delivery === "sent"
-          ? "If that account exists, a recovery code is on its way to it."
-          : "If that account exists, a sandbox-suppressed recovery challenge was created.";
-    } catch (error) { els.authError.textContent = error.message; }
-  });
-
-  document.getElementById("recovery-complete").addEventListener("click", async () => {
-    els.authError.textContent = "";
-    try {
-      await api("/api/v1/auth/recovery/complete", {method: "POST", body: JSON.stringify({
-        challenge_id: document.getElementById("recovery-id").value,
-        code: document.getElementById("recovery-code").value,
-        new_password: document.getElementById("recovery-password").value,
-      })});
-      els.authError.textContent = "Password changed. Sign in with the new password.";
+      els.authUsername.value = result.email;
+      els.authError.textContent = "Account created. Sign in with your email and password.";
     } catch (error) { els.authError.textContent = error.message; }
   });
 

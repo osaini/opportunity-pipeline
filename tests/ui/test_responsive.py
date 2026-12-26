@@ -193,6 +193,11 @@ def test_phone_bottom_bar_fits_every_destination(sized: SizedPage):
 AUTH_VIEWPORTS = [(1280, 900, "laptop"), (1366, 768, "laptop-short"), (375, 812, "mobile")]
 
 
+def student_signup_on(route):
+    """The gate at its tallest: with the student account form, which shows only where students may sign up."""
+    route.fulfill(status=200, content_type="application/json", body='{"password_set": true, "public_signup": true}')
+
+
 @pytest.mark.parametrize("width,height,label", AUTH_VIEWPORTS)
 def test_every_auth_gate_control_stays_reachable_when_expanded(page, base_url, width, height, label):
     """Expanding both disclosures must not put controls beyond reach.
@@ -204,13 +209,14 @@ def test_every_auth_gate_control_stays_reachable_when_expanded(page, base_url, w
     after trying and failing to scroll it into view.
     """
     page.set_viewport_size({"width": width, "height": height})
+    page.route("**/api/v1/auth/options", student_signup_on)
     page.goto("/")
     page.wait_for_selector("#auth-gate.is-visible")
 
-    page.locator("#auth-form details > summary").first.click()
-    page.locator("#auth-form details > summary").nth(1).click()
+    page.locator("#auth-form details > summary").click()
+    page.locator("#register-form details > summary").click()
 
-    for control in ("#register-submit", "#recovery-complete"):
+    for control in ("#auth-submit", "#auth-forgot code", "#register-submit"):
         target = page.locator(control)
         target.scroll_into_view_if_needed()
         box = target.bounding_box()
@@ -227,9 +233,10 @@ def test_every_auth_gate_control_stays_reachable_when_expanded(page, base_url, w
 def test_auth_gate_scrolls_when_its_content_overflows(page, base_url, width, height, label):
     """The overlay itself must scroll, not the page behind it."""
     page.set_viewport_size({"width": width, "height": height})
+    page.route("**/api/v1/auth/options", student_signup_on)
     page.goto("/")
-    page.wait_for_selector("#auth-gate.is-visible")
-    page.evaluate("() => document.querySelectorAll('#auth-form details').forEach((d) => { d.open = true; })")
+    page.wait_for_selector("#register-form")
+    page.evaluate("() => document.querySelectorAll('#auth-gate details').forEach((d) => { d.open = true; })")
 
     state = page.evaluate(
         """

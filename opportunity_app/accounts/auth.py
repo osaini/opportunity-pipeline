@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 import secrets
 import sqlite3
 from datetime import datetime, timedelta, timezone
@@ -63,6 +64,72 @@ def authenticate_password(conn: sqlite3.Connection, email: str, password: str) -
         return False
     actual = _password_hash(password, bytes.fromhex(row["password_salt"]))
     return constant_time_equal(actual, row["password_hash"])
+
+
+USERNAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._@+-]{2,63}")
+
+
+class WrongPasswordError(ValueError):
+    """The current password given to change the sign-in was not the one stored."""
+
+
+def _validate_username(username: str) -> str:
+    username = username.strip()
+    if not USERNAME.fullmatch(username):
+        raise ValueError("Username must be 3 to 64 letters, numbers, or . _ - @ +, starting with a letter or number")
+    return username
+
+
+def owner_sign_in(conn: sqlite3.Connection) -> dict[str, Any]:
+    """Whether the local owner has a password, and the name they sign in with (never the hash)."""
+    row = conn.execute(
+        "SELECT c.username, u.email FROM user_credentials c JOIN users u ON u.id=c.user_id WHERE c.user_id=?", (LOCAL_USER_ID,)
+    ).fetchone()
+    if not row:
+        return {"password_set": False, "username": ""}
+    return {"password_set": True, "username": str(row["username"] or row["email"] or "")}
+
+
+def authenticate_owner(conn: sqlite3.Connection, username: str, password: str) -> bool:
+    """True when this is the owner's username (case ignored) and password."""
+    row = conn.execute(
+        "SELECT username, password_hash, password_salt FROM user_credentials WHERE user_id=?", (LOCAL_USER_ID,)
+    ).fetchone()
+    if not row or not row["username"] or not constant_time_equal(str(row["username"]).casefold(), username.strip().casefold()):
+        # Keep an equivalent expensive path for a username that is not the owner's.
+        _password_hash(password, b"\0" * 16)
+        return False
+    return constant_time_equal(_password_hash(password, bytes.fromhex(row["password_salt"])), row["password_hash"])
+
+
+def set_owner_sign_in(
+    conn: sqlite3.Connection, username: str, password: str, *, current_password: str | None = None, reset: bool = False
+) -> dict[str, Any]:
+    """Choose or change the owner's username and password.
+
+    A change needs the current password. ``reset`` skips that, for the command line on the computer that holds the
+    database: whoever can run it can already read and write the file.
+    """
+    username = _validate_username(username)
+    _validate_password(password)
+    if not conn.execute("SELECT 1 FROM users WHERE id=?", (LOCAL_USER_ID,)).fetchone():
+        raise ValueError("Migrate or initialize the local owner before choosing a password")
+    existing = conn.execute("SELECT password_hash, password_salt FROM user_credentials WHERE user_id=?", (LOCAL_USER_ID,)).fetchone()
+    if existing and not reset:
+        given = _password_hash(current_password or "", bytes.fromhex(existing["password_salt"]))
+        if not constant_time_equal(given, existing["password_hash"]):
+            raise WrongPasswordError("That is not your current password")
+    salt = secrets.token_bytes(16)
+    timestamp = utc_now()
+    with conn:
+        conn.execute(
+            """INSERT INTO user_credentials(user_id, username, password_hash, password_salt, created_at, updated_at)
+               VALUES(?, ?, ?, ?, ?, ?)
+               ON CONFLICT(user_id) DO UPDATE SET username=excluded.username, password_hash=excluded.password_hash,
+                   password_salt=excluded.password_salt, updated_at=excluded.updated_at""",
+            (LOCAL_USER_ID, username, _password_hash(password, salt), salt.hex(), timestamp, timestamp),
+        )
+    return {"password_set": True, "username": username}
 
 
 def register_student(conn: sqlite3.Connection, email: str, password: str, display_name: str) -> dict[str, Any]:

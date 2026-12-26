@@ -16,7 +16,7 @@ from playwright.sync_api import expect
 
 import httpx
 
-from conftest import AUTHENTICATED_VIEWS, OWNER_TOKEN, sign_in_as_owner, wait_for_results
+from conftest import AUTHENTICATED_VIEWS, OWNER_TOKEN, OWNER_USERNAME, sign_in_as_owner, wait_for_results
 
 VIEW_TITLES = {
     "discover": "Find the roles worth your time.",
@@ -39,7 +39,7 @@ def test_unauthenticated_root_shows_the_auth_gate(page):
     expect(page.locator("#results .opportunity-card")).to_have_count(0)
 
 
-def test_owner_token_opens_the_workspace(page):
+def test_a_username_and_password_open_the_workspace(page):
     page.goto("/")
     sign_in_as_owner(page)
     wait_for_results(page)
@@ -77,12 +77,13 @@ def test_a_used_launch_link_falls_back_to_the_gate(page, base_url, pristine_data
 
 
 @pytest.mark.allow_page_errors
-def test_rejected_token_reports_an_error_and_keeps_the_gate_up(page, defects):
+def test_a_wrong_password_reports_an_error_and_keeps_the_gate_up(page, defects):
     page.goto("/")
     page.wait_for_selector("#auth-gate.is-visible")
-    page.fill("#token-input", "not-the-owner-token")
+    page.fill("#auth-username", OWNER_USERNAME)
+    page.fill("#auth-password", "not-the-password")
     page.click("#auth-submit")
-    expect(page.locator("#auth-error")).not_to_be_empty()
+    expect(page.locator("#auth-error")).to_have_text("That username or password is not right.")
     expect(page.locator("#auth-gate")).to_have_class("auth-gate is-visible")
     # A rejected credential is a 401, never a crash.
     assert not defects.exceptions, defects.report()

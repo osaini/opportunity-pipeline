@@ -22,11 +22,11 @@ When you fix a defect, delete its entry in the same change and name it in the PR
 | Mail, Gmail and inboxes | 0 | 4 | 8 | 12 |
 | Outreach drafting, research, forms and CLI | 0 | 8 | 6 | 14 |
 | Agents and notifications | 0 | 1 | 1 | 2 |
-| Web API, auth and storage | 0 | 4 | 1 | 5 |
+| Web API, auth and storage | 0 | 5 | 1 | 6 |
 | Scoring, scheduling and configuration | 1 | 2 | 8 | 11 |
 | Packaging and docs | 0 | 2 | 1 | 3 |
 | Test tooling | 0 | 0 | 2 | 2 |
-| **Total** | **1** | **32** | **42** | **75** |
+| **Total** | **1** | **33** | **42** | **76** |
 
 ## Start here: the high-severity entries
 
@@ -447,6 +447,13 @@ The first three were left open by PR #54 (the fail-closed net) and recorded here
 - **Regression suite:** tests/ unittest (turn the switch on, create a notice, re-save "on", and the notice is still delivered)
 
 ## Web API, auth and storage
+
+### Signing out or changing the password does not end the owner's session in other browsers
+- **Severity:** medium
+- **Where:** `opportunity_app/web/context.py` `_session_signature()` and `AppConfig.expected_session`; `opportunity_app/web/routers/session.py` `delete_session()` and `save_owner_sign_in()`
+- **What happens:** The owner's session cookie is one fixed value derived from `PIPELINE_WEB_TOKEN`, the same in every browser. Signing out only deletes it in that browser, and a new password leaves every other signed-in browser signed in until its cookie expires (12 hours, or 30 days from the launcher). Replacing `PIPELINE_WEB_TOKEN` and restarting ends all of them. Profile and `docs/guide/web-app.md` say so.
+- **Suggested fix:** Give each owner sign-in its own stored, revocable token, as student accounts have (`user_api_tokens`), and revoke the others when the password changes.
+- **Regression suite:** tests/ unittest (two signed-in clients; one changes the password; the other gets 401)
 
 ### A write route hit with no database creates an empty platform.db, returns 500 and hides the setup guidance
 - **Severity:** medium (notes 2, 109)

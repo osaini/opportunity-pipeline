@@ -19,11 +19,21 @@ python -m opportunity_app.launch open
 
 `launch open` starts the server in the background if it isn't running, then
 opens your browser already signed in. It trades `PIPELINE_WEB_TOKEN` from `.env`
-for a one-time ticket, so there is no token to copy; the session lasts 30 days.
+for a one-time ticket, so there is nothing to type; the session lasts 30 days.
 `launch stop`, `restart`, and `status` manage the server, and
 `launch install-autostart` starts it at login on Windows, macOS, or Linux.
-Running `python -m opportunity_app.api` directly still works, and prints the
-token for the sign-in page's **Owner token** field.
+Running `python -m opportunity_app.api` directly still works.
+
+The sign-in page, which a bookmark opens when you are not signed in, takes a
+username and password. The first time the launcher opens the app it asks you to
+choose them; change them later in **Profile > Account** with the current
+password. A sign-in with them lasts 12 hours. After 10 wrong passwords in 15
+minutes the page makes everyone wait, and the launcher still works meanwhile. If
+you forget them, the launcher still signs you in and Profile shows the username;
+to set a new password, run `python -m opportunity_app.setup set-password` in a
+terminal on the computer the app runs on. Changing the password does not sign out
+browsers that are already signed in: replace `PIPELINE_WEB_TOKEN` in `.env` and
+restart to sign out all of them.
 
 On a computer nobody else uses, `PIPELINE_SKIP_SIGN_IN=1` in `.env` turns sign-in
 off: every page this computer's browser opens, from a bookmark or a typed
@@ -41,7 +51,7 @@ Important properties:
 - Migrated data is written to gitignored `data/platform.db`.
 - The migration is idempotent and checks active-unique counts plus the first 200
   ranked IDs against the legacy pipeline before it reports success.
-- `/api/v1/*` data routes require the local access token or the signed session
+- `/api/v1/*` data routes require the local access token (for scripts) or the signed session
   cookie created by the login screen.
 - The web UI reads, filters, and searches opportunities; displays source and fit
   evidence; persists reversible save/pass actions; records an explicit Apply

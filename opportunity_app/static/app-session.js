@@ -8,7 +8,9 @@
   const { els, registerSessionPoller, state, stopSessionPollers } = App;
 
   // From app-ui.js.
-  const { announce, chip, clearError, element, formatWeekdayDateTime, plural, setBackgroundInert } = App;
+  const {
+    announce, chip, clearError, element, formatWeekdayDateTime, plural, profileField, setBackgroundInert,
+  } = App;
 
   // From app-http.js.
   const { api } = App;
@@ -43,11 +45,12 @@
     state.refresh = null;
     els.refreshOpen.hidden = true;
     if (els.refreshDialog.open) els.refreshDialog.close();
+    closeCredentialsDialog();
     clearError();
     announce("");
   }
 
-  function showAuth(message = "", { focus = els.authEmail } = {}) {
+  function showAuth(message = "", { focus = els.authUsername } = {}) {
     state.activeRecordingStop?.();
     if (state.userId) resetWorkspace();
     els.authGate.classList.add("is-visible");
@@ -55,6 +58,94 @@
     setBackgroundInert("auth", true);
     els.authError.textContent = message;
     window.setTimeout(() => focus.focus(), 0);
+    describeSignIn();
+  }
+
+  // What the gate says depends on this copy: whether the owner has chosen a password yet, and whether students may
+  // open accounts here. An answer that never comes leaves the plain form.
+  async function describeSignIn() {
+    let options;
+    try {
+      options = await api("/api/v1/auth/options");
+    } catch {
+      return;
+    }
+    els.authHelp.textContent = options.password_set
+      ? "Sign in with your username and password."
+      : "No username and password have been chosen yet. Open the app once with Open Pipeline (or python -m opportunity_app.launch open), which signs you in and asks you to choose them.";
+    els.registerForm.hidden = !options.public_signup;
+  }
+
+  // The username and password form, in the dialog after the first launch and in Profile > Account. onSaved gets the answer.
+  function credentialsForm(current, onSaved) {
+    const form = element("form", "credentials-form");
+    const username = profileField(form, "Username", "username", current.username, { autocomplete: "username" });
+    username.autocapitalize = "none";
+    username.spellcheck = false;
+    username.minLength = 3;
+    username.maxLength = 64;
+    const existing = current.password_set
+      ? profileField(form, "Current password", "current_password", "", { type: "password", autocomplete: "current-password" })
+      : null;
+    const password = profileField(form, "New password", "password", "", { type: "password", autocomplete: "new-password" });
+    const again = profileField(form, "New password again", "password_again", "", { type: "password", autocomplete: "new-password" });
+    password.minLength = 12;
+    [username, existing, password, again].forEach((input) => { if (input) input.required = true; });
+    const rule = element("p", "profile-help", "At least 12 characters, with upper and lower case letters and a number.");
+    rule.id = `password-rule-${current.password_set ? "change" : "choose"}`;
+    password.setAttribute("aria-describedby", rule.id);
+    const save = element("button", "primary-button", "Save username and password");
+    save.type = "submit";
+    const status = element("p", "form-status");
+    status.setAttribute("aria-live", "polite");
+    form.append(rule, save, status);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (password.value !== again.value) {
+        status.textContent = "The two new passwords do not match.";
+        again.focus();
+        return;
+      }
+      save.disabled = true;
+      status.textContent = "Saving…";
+      try {
+        const saved = await api("/api/v1/auth/credentials", {
+          method: "PUT",
+          body: JSON.stringify({ username: username.value.trim(), password: password.value, current_password: existing?.value || null }),
+        });
+        [existing, password, again].forEach((input) => { if (input) input.value = ""; });
+        status.textContent = "Saved.";
+        announce(`Saved. Sign in as ${saved.username}.`);
+        onSaved?.(saved);
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        save.disabled = false;
+      }
+    });
+    return form;
+  }
+
+  function closeCredentialsDialog() {
+    if (els.credentialsDialog.open) els.credentialsDialog.close();
+    // Nothing typed may stay behind the gate.
+    els.credentialsBody.replaceChildren();
+  }
+
+  // After the launcher signs the owner in: offer the username and password while there are none.
+  async function offerCredentials() {
+    if (!state.launched || state.userId !== "local-user") return;
+    state.launched = false;
+    const epoch = state.sessionEpoch;
+    let current;
+    try {
+      current = await api("/api/v1/auth/credentials");
+    } catch {
+      return;
+    }
+    if (epoch !== state.sessionEpoch || current.password_set || current.sign_in_skipped || document.querySelector("dialog[open]")) return;
+    els.credentialsBody.replaceChildren(credentialsForm(current, closeCredentialsDialog));
+    els.credentialsDialog.showModal();
   }
 
   function hideAuth(session) {
@@ -63,7 +154,7 @@
     els.authGate.classList.remove("is-visible");
     els.authGate.setAttribute("aria-hidden", "true");
     setBackgroundInert("auth", false);
-    els.tokenInput.value = "";
+    els.authForm.reset();
     // Refreshing rewrites every student's data, so only the owner is offered it.
     els.refreshOpen.hidden = state.userId !== "local-user";
     if (!els.refreshOpen.hidden) {
@@ -403,10 +494,12 @@
   // What this file does as it loads, run once by app.js in load order.
   function installSession() {
     registerSessionPoller(() => window.clearTimeout(state.refreshTimer));
+    els.credentialsLater.addEventListener("click", closeCredentialsDialog);
+    els.credentialsDialog.addEventListener("close", () => els.credentialsBody.replaceChildren());
   }
 
   Object.assign(App, {
-    REFRESH_POLL_MS, hideAuth, installSession, loadSystemStatus, pollRefresh, renderRefresh, renderSystemStatus,
-    showAuth,
+    REFRESH_POLL_MS, credentialsForm, hideAuth, installSession, loadSystemStatus, offerCredentials, pollRefresh,
+    renderRefresh, renderSystemStatus, showAuth,
   });
 })();

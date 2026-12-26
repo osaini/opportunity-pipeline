@@ -323,7 +323,7 @@ def _signed_in_blank_student(page):
     assert registered.status == 201, registered.text()
     page.goto("/")
     page.wait_for_selector("#auth-gate.is-visible")
-    page.fill("#auth-email", BLANK_EMAIL)
+    page.fill("#auth-username", BLANK_EMAIL)
     page.fill("#auth-password", BLANK_PASSWORD)
     page.click("#auth-submit")
     page.wait_for_selector("#auth-gate.is-visible", state="detached", timeout=15_000)
